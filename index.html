@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coldseed · Астероид</title>
+<style>
+*{box-sizing:border-box}
+html{background:#000;color-scheme:dark}
+body{margin:0;color:#edf4f8;font:14px system-ui;user-select:none}
+canvas{background:#000 radial-gradient(circle at 50% 46%,#101821,#05080d 42%,#000 78%);position:fixed;inset:0;touch-action:none;cursor:default}
+header,footer{position:fixed;left:3%;right:3%;display:flex;align-items:center;pointer-events:none}
+header{top:4%;justify-content:space-between}
+svg{width:42px;margin-right:14px;color:#83efda}
+strong{font:700 17px monospace;letter-spacing:4px}
+small{display:block;color:#98abbc;font:12px monospace;letter-spacing:1px;margin-top:5px}
+aside{margin-left:auto;text-align:right;font:22px monospace}
+output{color:#89f3d9}
+footer{bottom:4%;flex-direction:column;gap:15px;color:#adc0cf;text-shadow:0 1px 4px black}
+nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;background:#0b131ef5;padding:7px;border:1px solid #364553;border-radius:15px;pointer-events:auto;box-shadow:0 8px 40px #0006}
+button,label{font:500 14px system-ui;color:#deebf5;padding:10px 14px;border:0;border-radius:9px;background:none}
+button{cursor:pointer}
+button:hover{background:#223344}
+button:disabled{opacity:.35;cursor:default}
+button[aria-pressed=true]{color:#91f7e4;background:#193737}
+button[data-size][aria-pressed=true]{background:#87edd7;color:#051b1a}
+i{display:inline-block;border-radius:50%;border:1.5px solid currentColor;vertical-align:middle;margin-right:7px}
+hr{height:24px;border:0;border-left:1px solid #30404b;margin:0 4px}
+@media(max-width:680px){nav{flex-wrap:wrap}button,label{padding:7px;font-size:12px}footer{font-size:11px;text-align:center}svg,hr,label{display:none}small{font-size:10px}aside{font-size:16px}}
+#speed{width:115px;accent-color:#87edd7;cursor:pointer}
+#rate{min-width:6ch;color:#87edd7;font:14px monospace}
+</style>
+<canvas></canvas>
+<header>
+<svg viewBox="0 0 44 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 42 13V35L22 46 2 35V13Z M2 13 22 25 42 13 M22 25V46 M12 19 32 7 M12 41V30L2 24 M32 41V30L42 24"/></svg>
+<div><strong>COLDSEED</strong><small>АСТЕРОИД / 01</small></div>
+<aside><output>0</output> м³<small>ДОБЫТО ПОРОДЫ</small><small>СМЕЩЕНИЕ ЦЕНТРА МАСС · <span id="shift"></span></small></aside>
+</header>
+<footer>
+<div>ЛКМ — копать, удерживать для повтора　·　ПКМ — вращать　·　Колесо — масштаб</div>
+<nav>
+<label>Ковш</label>
+<button data-size="6"><i style="width:8px;height:8px"></i>6 м</button>
+<button data-size="12" aria-pressed="true"><i style="width:12px;height:12px"></i>12 м</button>
+<button data-size="22"><i style="width:17px;height:17px"></i>22 м</button>
+<hr>
+<label for="speed">Скорость</label>
+<input id="speed" aria-label="Копков в секунду" type="range" min="1" max="40" value="15">
+<span id="rate"></span>
+<hr>
+<span>Осыпание</span>
+<button id="instant" aria-pressed="false">Сразу</button>
+<button id="animated" aria-pressed="true">С анимацией</button>
+<hr>
+<button id="undo" disabled>↶ Отмена</button>
+<button id="reset" disabled>Сброс</button>
+</nav>
+</footer>
+<script src="demo.js"></script>
+</html>
