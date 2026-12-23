@@ -29,8 +29,12 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p site/dist
-          cp index.html THREE-LICENSE.txt site/
-          cp dist/demo.js site/dist/
+          hash=$(sha256sum dist/demo.js | cut -c1-16)
+          script="dist/demo.$hash.js"
+          cp dist/demo.js "site/$script"
+          cp THREE-LICENSE.txt site/
+          sed "s|dist/demo[.]js|$script|" index.html > site/index.html
+          grep -Fq "src=\"$script\"" site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
