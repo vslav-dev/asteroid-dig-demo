@@ -190,3 +190,14 @@ test('a higher fracture angle retains more of a freshly cut wall', () => {
   assert.ok(changed(30) > changed(110));
   rock.angle = 62;
 });
+
+test('terrain changes with the seed and reset restores the same asteroid', () => {
+  const other = asteroid(715);
+  assert.notEqual(other.volume(), rock.volume());
+  const original = new Map(other.chunks);
+  other.dig(new Vector3(0, 0, 95), 22, true);
+  assert.ok(other.mined > 0);
+  other.reset();
+  assert.deepEqual(other.chunks, original);
+  assert.deepEqual(asteroid(715).chunks, original);
+});

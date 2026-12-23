@@ -149,8 +149,8 @@ function polygonize(field, x0, y0, z0) {
   };
 }
 
-function generate() {
-  const noise = makeNoise(714);
+function generate(seed) {
+  const noise = makeNoise(seed);
   const field = new Float32Array(stride ** 3);
   let i = 0;
   for (let z = -half; z <= half; z += step) {
@@ -229,7 +229,7 @@ function destination(field, i, center, threshold, loose) {
 }
 
 export function asteroid(seed = Math.random() * 4294967296) {
-  const field = generate();
+  const field = generate(seed);
   const chunks = new Map();
   const dirty = new Set();
   // Adjacent samples fracture together in roughly eight-metre patches.
