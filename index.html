@@ -6,54 +6,75 @@
 <style>
 *{box-sizing:border-box}
 html{background:#000;color-scheme:dark}
-body{margin:0;color:#edf4f8;font:14px system-ui;user-select:none}
-canvas{background:#000 radial-gradient(circle at 50% 46%,#101821,#05080d 42%,#000 78%);position:fixed;inset:0;touch-action:none;cursor:default}
-header,footer{position:fixed;left:3%;right:3%;display:flex;align-items:center;pointer-events:none}
-header{top:4%;justify-content:space-between}
-svg{width:42px;margin-right:14px;color:#83efda}
-strong{font:700 17px monospace;letter-spacing:4px}
-small{display:block;color:#98abbc;font:12px monospace;letter-spacing:1px;margin-top:5px}
-aside{margin-left:auto;text-align:right;font:22px monospace}
-output{color:#89f3d9}
-footer{bottom:4%;flex-direction:column;gap:15px;color:#adc0cf;text-shadow:0 1px 4px black}
-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;background:#0b131ef5;padding:7px;border:1px solid #364553;border-radius:15px;pointer-events:auto;box-shadow:0 8px 40px #0006}
-button,label{font:500 14px system-ui;color:#deebf5;padding:10px 14px;border:0;border-radius:9px;background:none}
-button{cursor:pointer}
-button:hover{background:#223344}
-button:disabled{opacity:.35;cursor:default}
-button[aria-pressed=true]{color:#91f7e4;background:#193737}
-button[data-size][aria-pressed=true]{background:#87edd7;color:#051b1a}
-i{display:inline-block;border-radius:50%;border:1.5px solid currentColor;vertical-align:middle;margin-right:7px}
-hr{height:24px;border:0;border-left:1px solid #30404b;margin:0 4px}
-@media(max-width:680px){nav{flex-wrap:wrap}button,label{padding:7px;font-size:12px}footer{font-size:11px;text-align:center}svg,hr,label{display:none}small{font-size:10px}aside{font-size:16px}}
-#speed{width:115px;accent-color:#87edd7;cursor:pointer}
-#rate{min-width:6ch;color:#87edd7;font:14px monospace}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 276px;align-items:center;color:#edf4f8;font:13px system-ui;user-select:none;--mint:#87edd7}
+canvas{width:100%;height:100%;min-height:0;touch-action:none;background:radial-gradient(ellipse closest-side,#101821,#05080d 65%,#000)}
+aside{margin-right:18px;max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;padding:18px;background:linear-gradient(155deg,#101d27,#090f18 62%);border:1px solid #2a3a46;border-radius:18px}
+header,.row,label,.buttons{display:flex;align-items:center;gap:6px}
+header{gap:12px}
+svg{width:33px;color:var(--mint)}
+strong{font:700 16px monospace;letter-spacing:3px}
+small{display:block;color:#97afbf;font:11px monospace;letter-spacing:1px;margin-top:4px}
+section,footer{margin-top:16px;padding-top:16px;border-top:1px solid #273642}
+section small{margin:0}
+output{font:600 24px monospace;color:var(--mint)}
+.total{margin:5px 0 7px;font:16px monospace}
+.row,label{justify-content:space-between}
+.row,footer{color:#9db1c2;font-size:12px}
+#shift,#rate,#degrees{color:var(--mint);font:13px monospace}
+.buttons{margin-top:8px}
+button{flex:1;border:1px solid #2a3947;padding:9px 0;color:#dce8f3;background:#15212d;border-radius:8px;font:500 13px system-ui;cursor:pointer}
+button:hover:enabled{border-color:#87edd7}
+button:disabled{opacity:.43;cursor:default}
+button[aria-pressed=true]{background:#173b3b;color:var(--mint);border-color:#337069}
+button[data-size][aria-pressed=true]{background:var(--mint);color:#061c1a}
+i{display:inline-block;border-radius:50%;border:1.5px solid currentColor;vertical-align:middle;margin-right:5px}
+label{margin-top:14px}
+input{width:100%;margin:6px 0 0;accent-color:var(--mint);cursor:pointer}
+.actions{margin-top:16px}
+footer{display:grid;grid-template-columns:auto 1fr;gap:7px 10px;align-items:center}
+kbd{font:11px monospace;color:#d4e4ed;border:1px solid #30404e;border-radius:5px;padding:3px;text-align:center}
+@media(max-height:660px){aside{padding:12px}section,footer{margin-top:10px;padding-top:10px}label,.actions{margin-top:9px}button{padding:6px 0}}
+@media(max-width:600px){body{grid-template-columns:100%;grid-template-rows:55% 45%}aside{margin:0 8px;max-height:100%;padding:12px}}
 </style>
 <canvas></canvas>
+<aside aria-label="Управление добычей">
 <header>
 <svg viewBox="0 0 44 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 42 13V35L22 46 2 35V13Z M2 13 22 25 42 13 M22 25V46 M12 19 32 7 M12 41V30L2 24 M32 41V30L42 24"/></svg>
 <div><strong>COLDSEED</strong><small>АСТЕРОИД / 01</small></div>
-<aside><output>0</output> м³<small>ДОБЫТО ПОРОДЫ</small><small>СМЕЩЕНИЕ ЦЕНТРА МАСС · <span id="shift"></span></small></aside>
 </header>
-<footer>
-<div>ЛКМ — копать, удерживать для повтора　·　ПКМ — вращать　·　Колесо — масштаб</div>
-<nav>
-<label>Ковш</label>
+<section>
+<small>ДОБЫТО ПОРОДЫ</small>
+<div class="total"><output>0</output> м³</div>
+<div class="row">Смещение центра масс<span id="shift"></span></div>
+</section>
+<section>
+Радиус ковша
+<div class="buttons">
 <button data-size="6"><i style="width:8px;height:8px"></i>6 м</button>
 <button data-size="12" aria-pressed="true"><i style="width:12px;height:12px"></i>12 м</button>
 <button data-size="22"><i style="width:17px;height:17px"></i>22 м</button>
-<hr>
-<label for="speed">Скорость</label>
-<input id="speed" aria-label="Копков в секунду" type="range" min="1" max="40" value="15">
-<span id="rate"></span>
-<hr>
-<span>Осыпание</span>
+</div>
+<label for="speed">Скорость копания<span id="rate"></span></label>
+<input id="speed" type="range" min="1" max="40" value="15">
+</section>
+<section>
+Осыпание
+<div class="buttons">
 <button id="instant" aria-pressed="false">Сразу</button>
 <button id="animated" aria-pressed="true">С анимацией</button>
-<hr>
+</div>
+<label for="angle" title="0° — ровная площадка, 90° — отвесная стена">Угол обвала<span id="degrees"></span></label>
+<input id="angle" type="range" min="30" max="110" value="62">
+</section>
+<div class="buttons actions">
 <button id="undo" disabled>↶ Отмена</button>
 <button id="reset" disabled>Сброс</button>
-</nav>
+</div>
+<footer>
+<kbd>ЛКМ</kbd>Копать · зажать для повтора
+<kbd>ПКМ</kbd>Вращать
+<kbd>Колесо</kbd>Масштаб
 </footer>
-<script src="demo.js"></script>
+</aside>
+<script src="dist/demo.js"></script>
 </html>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3, Ray, Triangle } from 'three';
 import { asteroid, step } from './terrain.js';
 
-const rock = asteroid();
+const rock = asteroid(714);
 const count = () => [...rock.chunks.values()].reduce((n, m) => n + m.indices.length/3, 0);
 
 function faces(visit) {
@@ -145,32 +145,48 @@ test('one-sided excavation shifts gravity into the remaining hemisphere', () => 
   assert.deepEqual(rock.center,start);
 });
 
-test('a broad one-sided cut collapses into a rounder remnant', t => {
+function backSurface() {
+  const vertices = [];
+  faces(({a}) => {
+    if (a.z < -45) vertices.push(a.toArray().join(','));
+  });
+  return vertices.sort();
+}
+
+test('deep excavation to the core leaves the opposite surface intact', () => {
+  const back = backSurface();
   const start = rock.volume();
-  rock.dig(new Vector3(0,0,480),500,true);
-  const remaining = rock.volume();
-  const radius = Math.cbrt(remaining*3/(4*Math.PI));
-  function spread() {
-    const center = rock.center;
-    let min = Infinity, max = 0;
-    faces(({a}) => {
-      const r = a.distanceTo(center);
-      min = Math.min(min,r);
-      max = Math.max(max,r);
-    });
-    return (max-min)/radius;
-  }
-  const before = spread();
+  const point = new Vector3(0,0,60);
+  rock.dig(point,60,true);
+  const mined = rock.mined;
+  const cut = new Map(rock.chunks);
+  rock.settle(true);
+  assert.deepEqual(rock.chunks,cut);
   assert.ok(drain() > 1);
-  const after = spread();
-  t.diagnostic(`Radial spread: ${before.toFixed(3)} -> ${after.toFixed(3)}`);
-  assert.ok(after < .35 && after < before*.55);
-  assert.ok(Math.abs(rock.volume()-remaining) < .00001);
-  assert.ok(Math.abs(rock.mined+remaining-start) < .00001);
+  assert.equal(rock.mined,mined);
+  assert.ok(Math.abs(rock.volume()+mined-start) < .00001);
+  const after = backSurface();
+  assert.ok(after.length === back.length && back.every((v,i) => after[i] === v));
   const final = new Map(rock.chunks);
   rock.restore();
-  assert.equal(rock.mined,0);
-  rock.dig(new Vector3(0,0,480),500);
+  rock.dig(point,60);
   assert.deepEqual(rock.chunks,final);
   rock.reset();
+});
+
+test('a higher fracture angle retains more of a freshly cut wall', () => {
+  const point = new Vector3(0,0,90);
+  function changed(angle) {
+    rock.angle = angle;
+    rock.dig(point,22,true);
+    const cut = new Set();
+    faces(({a}) => cut.add(a.toArray().join(',')));
+    rock.settle();
+    faces(({a}) => cut.delete(a.toArray().join(',')));
+    const changes = cut.size;
+    rock.reset();
+    return changes;
+  }
+  assert.ok(changed(30) > changed(110));
+  rock.angle = 62;
 });

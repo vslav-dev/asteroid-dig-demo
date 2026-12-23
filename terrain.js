@@ -188,22 +188,28 @@ const coordinates = (i) => [
   Math.floor(i / plane),
 ];
 
-// A stable grain needs a face-connected path inward. Even near a grid
-// diagonal, an unsupported grain must drop until it finds that support.
-function destination(field, i, center) {
+// Estimate the exposed face normal from the surrounding air. A horizontal
+// floor has slope 0°, a wall 90°, and the underside of a roof 180°.
+function destination(field, i, center, threshold, loose) {
   const x = (i % stride) - size / 2 - center.x;
   const y = (Math.floor(i / stride) % stride) - size / 2 - center.y;
   const z = Math.floor(i / plane) - size / 2 - center.z;
   const r = Math.sqrt(x * x + y * y + z * z);
-  let best = 0.56 * r,
+  let nx = 0, ny = 0, nz = 0;
+  let best = (loose ? 0.52 : 0.18) * r,
     target = i,
     support = false,
     fallback = i,
     steepest = 0;
   for (const n of neighbors) {
+    const j = i + n.offset;
+    if (field[j] >= 0) {
+      nx += n.x;
+      ny += n.y;
+      nz += n.z;
+    }
     const drop = -(x * n.x + y * n.y + z * n.z);
     if (2 * drop <= n.length * n.length) continue;
-    const j = i + n.offset;
     if (n.length === 1) {
       if (field[j] < 0) support = true;
       else if (drop > steepest) {
@@ -216,25 +222,35 @@ function destination(field, i, center) {
       target = j;
     }
   }
-  return target === i && !support ? fallback : target;
+  if (!support) return fallback === i ? target : fallback;
+  if (loose || target === i) return target;
+  const normal = Math.sqrt(nx * nx + ny * ny + nz * nz);
+  return x * nx + y * ny + z * nz < threshold * r * normal ? target : i;
 }
 
-export function asteroid() {
+export function asteroid(seed = Math.random() * 4294967296) {
   const field = generate();
   const chunks = new Map();
   const dirty = new Set();
-  let active = new Set();
+  // Adjacent samples fracture together in roughly eight-metre patches.
+  const random = mulberry32(seed);
+  const patchSize = 4;
+  const side = Math.ceil(stride / patchSize);
+  const patches = Array.from({ length: side ** 3 }, () => ({
+    variation: random() * 24 - 12,
+    delay: 2 + Math.floor(random() * 12),
+  }));
+  let angle = 62;
+  let active = new Map();
+  let clock = 0;
   let mined = 0;
   const history = [];
   const updated = new Set();
 
   // Uniform density. Track first moments in grid units, including partial cells.
-  let mass = 0,
-    secondMoment = 0;
-  let collapsing = false;
+  let mass = 0;
   const moment = new Vector3();
   const center = new Vector3();
-  const lastScan = new Vector3();
   function account(i, delta) {
     mass += delta;
     const x = (i % stride) - size / 2,
@@ -243,54 +259,25 @@ export function asteroid() {
     moment.x += delta * x;
     moment.y += delta * y;
     moment.z += delta * z;
-    secondMoment += delta * (x * x + y * y + z * z);
   }
 
-  function updateCenter(force = false) {
-    if (mass < 1e-8) {
-      collapsing = false;
+  function updateCenter() {
+    if (mass > 1e-8) center.copy(moment).divideScalar(mass);
+    else {
       center.setScalar(0);
       active.clear();
-      return;
-    }
-    center.copy(moment).divideScalar(mass);
-    // Local grains always use the latest centre. Recheck distant slopes
-    // after half a cell of cumulative drift, once local motion subsides.
-    if (!force && (active.size || center.distanceToSquared(lastScan) < 0.25))
-      return;
-    lastScan.copy(center);
-    for (let i = 0; i < field.length; i++) {
-      if (field[i] >= 0) continue;
-      if (
-        field[i - 1] < 0 &&
-        field[i + 1] < 0 &&
-        field[i - stride] < 0 &&
-        field[i + stride] < 0 &&
-        field[i - plane] < 0 &&
-        field[i + plane] < 0
-      )
-        continue;
-      if (destination(field, i, center) !== i) active.add(i);
     }
   }
 
   function snapshot() {
-    return {
-      mass,
-      secondMoment,
-      collapsing,
-      moment: moment.clone(),
-      lastScan: lastScan.clone(),
-    };
+    return { mass, moment: moment.clone(), clock };
   }
 
   function load(snapshot) {
     mass = snapshot.mass;
-    secondMoment = snapshot.secondMoment;
-    collapsing = snapshot.collapsing;
     moment.copy(snapshot.moment);
-    lastScan.copy(snapshot.lastScan);
-    center.copy(moment).divideScalar(mass);
+    clock = snapshot.clock;
+    updateCenter();
   }
 
   function mark(i) {
@@ -314,10 +301,18 @@ export function asteroid() {
     updated.clear();
   }
 
-  function wake(i) {
+  function patchAt(i) {
+    const [x, y, z] = coordinates(i).map(v => Math.floor(v / patchSize));
+    return patches[x + side * (y + side * z)];
+  }
+
+  function wake(i, fresh = false) {
     for (const n of neighbors) {
       const j = i + n.offset;
-      if (field[j] < 0) active.add(j);
+      if (field[j] < 0 && !active.has(j)) {
+        const delay = fresh ? patchAt(j).delay : 1;
+        active.set(j, clock + delay);
+      }
     }
   }
 
@@ -334,59 +329,24 @@ export function asteroid() {
     write(i, field[j]);
     write(j, grain);
     wake(i);
-    active.add(j);
+    active.set(j, 0);
   }
 
-  // Move one exposed layer per frame. Exchange whole samples so a
-  // large slide uses the same mass accounting and undo as a local fall.
-  function collapseLayer() {
-    const radius = Math.cbrt((3 * mass) / (4 * Math.PI));
-    const band = Math.max(1, 0.14 * radius);
-    const peaks = [],
-      hollows = [];
-    for (let i = 0; i < field.length; i++) {
-      const solid = field[i] < 0;
-      if (
-        field[i - 1] < 0 === solid &&
-        field[i + 1] < 0 === solid &&
-        field[i - stride] < 0 === solid &&
-        field[i + stride] < 0 === solid &&
-        field[i - plane] < 0 === solid &&
-        field[i + plane] < 0 === solid
-      )
-        continue;
-      const x = i % stride,
-        y = Math.floor(i / stride) % stride,
-        z = Math.floor(i / plane);
-      if (Math.min(x, y, z) < 2 || Math.max(x, y, z) > size - 2) continue;
-      const r = Math.hypot(
-        x - size / 2 - center.x,
-        y - size / 2 - center.y,
-        z - size / 2 - center.z,
-      );
-      if (solid && r > radius) peaks.push({ i, r });
-      if (!solid && r < radius) hollows.push({ i, r });
-    }
-    peaks.sort((a, b) => b.r - a.r);
-    hollows.sort((a, b) => a.r - b.r);
-    const count = Math.min(peaks.length, hollows.length);
-    let moved = 0;
-    while (moved < count && peaks[moved].r - hollows[moved].r > band) {
-      const i = peaks[moved].i,
-        j = hollows[moved].i;
-      move(i, j);
-      moved++;
-    }
-    collapsing = moved > 0;
-  }
-
+  // Positive times mark stressed bedrock. Zero marks moving debris.
+  // Only a freshly emptied cell can destabilize its immediate neighbors.
   function tick() {
-    if (collapsing) collapseLayer();
+    clock++;
     const current = active;
-    active = new Set();
-    for (const i of current) {
+    active = new Map();
+    for (const [i, due] of current) {
       if (field[i] >= 0) continue;
-      const j = destination(field, i, center);
+      if (due > clock) {
+        active.set(i, due);
+        continue;
+      }
+      const patch = patchAt(i);
+      const threshold = Math.cos((angle + patch.variation) * Math.PI / 180);
+      const j = destination(field, i, center, threshold, due === 0);
       if (j === i) continue;
       move(i, j);
       current.delete(j);
@@ -394,12 +354,10 @@ export function asteroid() {
     updateCenter();
   }
 
-  // Settle the initial surface once, so a scoop cannot trigger unrelated slides.
   for (let i = 0; i < field.length; i++) {
     if (field[i] < step / 2) account(i, fill(field[i]));
   }
-  updateCenter(true);
-  while (active.size || collapsing) tick();
+  updateCenter();
   const original = field.slice();
   const initial = snapshot();
 
@@ -420,7 +378,7 @@ export function asteroid() {
 
   function settle(animated = false) {
     if (animated) tick();
-    else while (active.size || collapsing) tick();
+    else while (active.size) tick();
     rebuild();
   }
 
@@ -436,7 +394,7 @@ export function asteroid() {
     const change = {
       gravity: snapshot(),
       before: mined,
-      pending: Uint32Array.from(active),
+      pending: new Map(active),
       samples: new Map(),
     };
     history.push(change);
@@ -455,7 +413,7 @@ export function asteroid() {
           if (cut <= old) continue;
           write(i, cut);
           mined += (fill(old) - fill(cut)) * step ** 3;
-          if (old < 0 && cut >= 0) wake(i);
+          if (old < 0 && cut >= 0) wake(i, true);
         }
       }
     }
@@ -464,15 +422,6 @@ export function asteroid() {
       return false;
     }
     updateCenter();
-    // A uniform sphere has mean squared radius 0.6 R². Trigger only
-    // on large distortions, then finish the slide with a narrower tolerance.
-    const equivalentRadius = Math.cbrt((3 * mass) / (4 * Math.PI));
-    const spread = mass > 0 ? secondMoment / mass - center.lengthSq() : 0;
-    if (
-      equivalentRadius > 4 &&
-      spread > 0.635 * equivalentRadius * equivalentRadius
-    )
-      collapsing = true;
     if (animated) rebuild();
     else settle();
     return true;
@@ -481,7 +430,7 @@ export function asteroid() {
   function restore() {
     const change = history.pop();
     if (!change) return;
-    active = new Set(change.pending);
+    active = change.pending;
     for (const [i, value] of change.samples) {
       field[i] = value;
       mark(i);
@@ -505,6 +454,9 @@ export function asteroid() {
     restore,
     reset,
     volume,
+    set angle(degrees) {
+      angle = clamp(degrees, 30, 110);
+    },
     get center() {
       return center.clone().multiplyScalar(step);
     },
@@ -512,7 +464,7 @@ export function asteroid() {
       return mined;
     },
     get moving() {
-      return active.size > 0 || collapsing;
+      return active.size > 0;
     },
     get canUndo() {
       return history.length > 0;

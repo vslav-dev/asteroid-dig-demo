@@ -100,9 +100,10 @@ let distance = 0,
   home;
 let press, cursor;
 function hit(e) {
+  const rect = canvas.getBoundingClientRect();
   pointer.set(
-    (2 * e.clientX) / innerWidth - 1,
-    1 - (2 * e.clientY) / innerHeight,
+    (2 * (e.clientX - rect.left)) / rect.width - 1,
+    1 - (2 * (e.clientY - rect.top)) / rect.height,
   );
   camera.updateMatrixWorld();
   pivot.updateMatrixWorld();
@@ -121,11 +122,13 @@ function draw(e) {
 }
 function resize() {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  const { clientWidth, clientHeight } = canvas;
+  renderer.setSize(clientWidth, clientHeight, false);
+  camera.aspect = clientWidth / clientHeight;
   camera.updateProjectionMatrix();
+  const overview = !distance || distance === home;
   home = Math.max(448, 365 / camera.aspect);
-  distance = camera.position.z = distance ? Math.min(home, distance) : home;
+  distance = camera.position.z = overview ? home : Math.min(home, distance);
   draw();
 }
 window.addEventListener("resize", resize);
@@ -166,6 +169,13 @@ function refresh(e) {
   if (rock.moving && !frame) frame = requestAnimationFrame(animate);
   draw(e);
 }
+const angle = $("#angle");
+angle.oninput = () => {
+  rock.angle = angle.valueAsNumber;
+  $("#degrees").textContent = angle.value + "°";
+};
+angle.oninput();
+
 const speed = $("#speed");
 speed.oninput = () => {
   $("#rate").textContent = speed.value + "/с";
@@ -217,7 +227,7 @@ canvas.onpointermove = (e) => {
     if (press.pointerId !== e.pointerId) return;
     if (!(e.buttons & (press.button === 2 ? 2 : 1))) return stop(e);
     if (press.button === 2) {
-      const scale = (0.0073 * (distance - 100)) / innerHeight;
+      const scale = (0.0073 * (distance - 100)) / canvas.clientHeight;
       pivot.rotateOnWorldAxis(
         new T.Vector3(0, 1, 0),
         (e.clientX - press.clientX) * scale,
