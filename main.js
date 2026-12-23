@@ -1,7 +1,9 @@
 import * as T from "three";
+import { version } from "./package.json";
 import { asteroid } from "./terrain.js";
 
 const $ = (selector) => document.querySelector(selector);
+$("#version").textContent = "v" + version;
 const canvas = $("canvas");
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
 const camera = new T.PerspectiveCamera(40, 1, 0.5, 2000);
