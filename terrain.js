@@ -463,6 +463,9 @@ export function asteroid(seed = Math.random() * 4294967296) {
     get mined() {
       return mined;
     },
+    get depleted() {
+      return chunks.size === 0;
+    },
     get moving() {
       return active.size > 0;
     },

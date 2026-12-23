@@ -201,3 +201,17 @@ test('terrain changes with the seed and reset restores the same asteroid', () =>
   assert.deepEqual(other.chunks, original);
   assert.deepEqual(asteroid(715).chunks, original);
 });
+
+test('victory requires the last visible rock and clears on undo or reset', () => {
+  const point = new Vector3(0,0,0);
+  rock.dig(point, 100, true);
+  assert.equal(rock.depleted, false);
+  rock.dig(point, 130, true);
+  assert.equal(rock.depleted, true);
+  rock.restore();
+  assert.equal(rock.depleted, false);
+  rock.dig(point, 130);
+  assert.equal(rock.depleted, true);
+  rock.reset();
+  assert.equal(rock.depleted, false);
+});

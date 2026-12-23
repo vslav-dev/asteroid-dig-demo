@@ -164,10 +164,21 @@ function setMode(enabled) {
 $("#instant").onclick = () => setMode(false);
 $("#animated").onclick = () => setMode(true);
 
+const victory = $("#victory");
+$("#next").onclick = () => location.reload();
+
 function refresh(e) {
   syncSurface();
   $("output").textContent = Math.round(rock.mined).toLocaleString("ru");
   $("#undo").disabled = $("#reset").disabled = !rock.canUndo;
+  if (rock.depleted && victory.hidden) {
+    endPress();
+    $("#result").textContent = $("output").textContent;
+    victory.hidden = false;
+    $("#next").focus({ preventScroll: true });
+  } else if (!rock.depleted) {
+    victory.hidden = true;
+  }
   if (rock.moving && !frame) frame = requestAnimationFrame(animate);
   draw(e);
 }
@@ -191,18 +202,23 @@ function scoop() {
   refresh(press);
 }
 
-function stop(e) {
-  if (!press || (e.pointerId !== undefined && e.pointerId !== press.pointerId))
-    return;
+function endPress() {
+  if (!press) return;
   clearTimeout(press.delay);
   clearInterval(press.repeat);
   press = null;
+}
+
+function stop(e) {
+  if (!press || (e.pointerId !== undefined && e.pointerId !== press.pointerId))
+    return;
+  endPress();
   draw(e.type === "pointerup" ? e : undefined);
 }
 
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
-  if (press || (e.button !== 0 && e.button !== 2)) return;
+  if (rock.depleted || press || (e.button !== 0 && e.button !== 2)) return;
   canvas.setPointerCapture(e.pointerId);
   press = {
     pointerId: e.pointerId,
@@ -215,11 +231,12 @@ canvas.onpointerdown = (e) => {
     return;
   }
   scoop();
+  if (!press) return;
   const interval = 1000 / speed.valueAsNumber;
   press.delay = setTimeout(
     () => {
       scoop();
-      press.repeat = setInterval(scoop, interval);
+      if (press) press.repeat = setInterval(scoop, interval);
     },
     Math.max(200, interval),
   );

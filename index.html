@@ -7,6 +7,19 @@
 *{box-sizing:border-box}
 html{background:#000;color-scheme:dark}
 body{margin:0;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 276px;align-items:center;color:#edf4f8;font:13px system-ui;user-select:none;--mint:#87edd7}
+canvas,#victory{grid-area:1/1}
+#victory{position:relative;justify-self:center;text-align:center;padding:26px 12px;background:radial-gradient(ellipse,#10363288,transparent 70%)}
+#victory svg{width:84px;color:var(--mint);filter:drop-shadow(0 0 14px #78ffe788)}
+#victory h1{margin:10px 0;font-size:clamp(24px,4vw,42px);letter-spacing:-.04em}
+#victory p{margin:0 0 22px;color:#b8ced9;font-size:16px}
+#next{padding:12px 24px;background:var(--mint);color:#061c1a;font-weight:650;font-size:15px}
+#next:hover{background:#bbfff0}
+@media(prefers-reduced-motion:no-preference){
+  #victory:not([hidden]){animation:arrive .42s ease-out}
+  #victory svg{animation:burst .65s ease-out}
+  @keyframes arrive{from{opacity:0;transform:translateY(12px)}}
+  @keyframes burst{from{transform:scale(.25) rotate(-25deg)}65%{transform:scale(1.18)}}
+}
 canvas{width:100%;height:100%;min-height:0;touch-action:none;background:radial-gradient(ellipse closest-side,#101821,#05080d 65%,#000)}
 aside{margin-right:18px;max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin;padding:18px;background:linear-gradient(155deg,#101d27,#090f18 62%);border:1px solid #2a3a46;border-radius:18px}
 header,.row,label,.buttons{display:flex;align-items:center;gap:6px}
@@ -39,6 +52,15 @@ kbd{font:11px monospace;color:#d4e4ed;border:1px solid #30404e;border-radius:5px
 @media(max-width:600px){body{grid-template-columns:100%;grid-template-rows:55% 45%}aside{margin:0 8px;max-height:100%;padding:12px}}
 </style>
 <canvas></canvas>
+<div id="victory" hidden role="status">
+<svg viewBox="0 0 88 80" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+<path d="M44 12 68 26V54L44 68 20 54V26Z M32 40l8 8 16-17"/>
+<path d="M44 1v4 M44 75v4 M8 18l6 4 M74 58l6 4 M8 62l6-4 M74 22l6-4 M3 40h6 M79 40h6"/>
+</svg>
+<h1>Астероид скопан!</h1>
+<p>Добыто <span id="result"></span> м³ породы</p>
+<button id="next">Новый астероид</button>
+</div>
 <aside aria-label="Управление добычей">
 <header>
 <svg viewBox="0 0 44 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 42 13V35L22 46 2 35V13Z M2 13 22 25 42 13 M22 25V46 M12 19 32 7 M12 41V30L2 24 M32 41V30L42 24"/></svg>
